@@ -37,3 +37,6 @@ litho.toml
 # IDE & Agent Project Settings
 **/.marscode
 **/.omc
+.code-review-graph/
+graphify-out/
+*.log
