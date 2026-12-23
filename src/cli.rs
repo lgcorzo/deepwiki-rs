@@ -125,6 +125,34 @@ pub enum Commands {
         #[arg(long)]
         force: bool,
     },
+    /// Build a zero-LLM incremental symbol/import index (.deepwiki/graph.json)
+    Index {
+        /// Repository path to index
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+
+        /// Output path for the index JSON (defaults to <repo>/.deepwiki/graph.json)
+        #[arg(long)]
+        output: Option<PathBuf>,
+
+        /// Reuse cached entries for unchanged files (by MD5 hash)
+        #[arg(long, default_value = "true")]
+        incremental: bool,
+    },
+    /// Return a compact token-saving context slice for a target file[:symbol]
+    Context {
+        /// Repository path
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+
+        /// Target file or file:symbol (e.g. src/interface/http/handlers.rs)
+        #[arg(long)]
+        target: String,
+
+        /// Maximum characters in the returned markdown slice
+        #[arg(long, default_value = "8000")]
+        max_chars: usize,
+    },
 }
 
 impl Args {
