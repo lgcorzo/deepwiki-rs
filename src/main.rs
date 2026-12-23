@@ -7,6 +7,7 @@ mod cli;
 mod config;
 mod generator;
 mod i18n;
+mod index;
 mod integrations;
 mod llm;
 mod memory;
@@ -32,6 +33,33 @@ async fn handle_subcommand(command: cli::Commands, config_path: Option<std::path
     match command {
         cli::Commands::SyncKnowledge { config, force } => {
             sync_knowledge(config.or(config_path), force).await
+        }
+        cli::Commands::Index {
+            repo,
+            output,
+            incremental,
+        } => {
+            let (out_path, graph) = index::build_index(&repo, output.as_deref(), incremental)?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "status": "ok",
+                    "output": out_path.to_string_lossy(),
+                    "total_files": graph.total_files,
+                    "total_symbols": graph.total_symbols,
+                    "generated_at": graph.generated_at,
+                })
+            );
+            Ok(())
+        }
+        cli::Commands::Context {
+            repo,
+            target,
+            max_chars,
+        } => {
+            let slice = index::build_context(&repo, &target, max_chars)?;
+            println!("{}", serde_json::to_string_pretty(&slice)?);
+            Ok(())
         }
     }
 }
