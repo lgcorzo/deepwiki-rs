@@ -29,7 +29,10 @@ async fn main() -> Result<()> {
 }
 
 /// Handle CLI subcommands
-async fn handle_subcommand(command: cli::Commands, config_path: Option<std::path::PathBuf>) -> Result<()> {
+async fn handle_subcommand(
+    command: cli::Commands,
+    config_path: Option<std::path::PathBuf>,
+) -> Result<()> {
     match command {
         cli::Commands::SyncKnowledge { config, force } => {
             sync_knowledge(config.or(config_path), force).await
@@ -39,14 +42,21 @@ async fn handle_subcommand(command: cli::Commands, config_path: Option<std::path
             output,
             incremental,
         } => {
-            let (out_path, graph) = index::build_index(&repo, output.as_deref(), incremental)?;
+            let (out_path, graph, stats) =
+                index::build_index_with_stats(&repo, output.as_deref(), incremental)?;
             println!(
                 "{}",
                 serde_json::json!({
                     "status": "ok",
                     "output": out_path.to_string_lossy(),
+                    "version": graph.version,
+                    "extractor_version": graph.extractor_version,
                     "total_files": graph.total_files,
                     "total_symbols": graph.total_symbols,
+                    "total_edges": graph.total_edges,
+                    "reused_files": stats.reused_files,
+                    "parsed_files": stats.parsed_files,
+                    "cache_invalidated": stats.cache_invalidated,
                     "generated_at": graph.generated_at,
                 })
             );
@@ -59,6 +69,28 @@ async fn handle_subcommand(command: cli::Commands, config_path: Option<std::path
         } => {
             let slice = index::build_context(&repo, &target, max_chars)?;
             println!("{}", serde_json::to_string_pretty(&slice)?);
+            Ok(())
+        }
+        cli::Commands::Diff { left, right, json } => {
+            let left_graph = index::load_graph(&left)?;
+            let right_graph = index::load_graph(&right)?;
+            let report = index::compare_graphs(&left_graph, &right_graph);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "equivalent={} dangling_left={} dangling_right={} file_diffs={} symbol_diffs={} edge_diffs={}",
+                    report.equivalent,
+                    report.dangling_edges_left.len(),
+                    report.dangling_edges_right.len(),
+                    report.file_diffs.len(),
+                    report.symbol_diffs.len(),
+                    report.edge_diffs.len(),
+                );
+            }
+            if !report.equivalent {
+                std::process::exit(1);
+            }
             Ok(())
         }
     }

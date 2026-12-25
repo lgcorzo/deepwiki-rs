@@ -125,7 +125,7 @@ pub enum Commands {
         #[arg(long)]
         force: bool,
     },
-    /// Build a zero-LLM incremental symbol/import index (.deepwiki/graph.json)
+    /// Build a zero-LLM tree-sitter symbol/edge index (.deepwiki/graph.json)
     Index {
         /// Repository path to index
         #[arg(long, default_value = ".")]
@@ -135,8 +135,8 @@ pub enum Commands {
         #[arg(long)]
         output: Option<PathBuf>,
 
-        /// Reuse cached entries for unchanged files (by MD5 hash)
-        #[arg(long, default_value = "true")]
+        /// Reuse cached entries for unchanged files (by SHA-256 hash & extractor version)
+        #[arg(long, default_value_t = false)]
         incremental: bool,
     },
     /// Return a compact token-saving context slice for a target file[:symbol]
@@ -153,6 +153,20 @@ pub enum Commands {
         #[arg(long, default_value = "8000")]
         max_chars: usize,
     },
+    /// Compare canonical semantic equivalence of two .deepwiki/graph.json files
+    Diff {
+        /// Left graph JSON (typically incrementally updated)
+        #[arg(long)]
+        left: PathBuf,
+
+        /// Right graph JSON (typically clean full rebuild)
+        #[arg(long)]
+        right: PathBuf,
+
+        /// Print full JSON equivalence report (always structured JSON on stdout)
+        #[arg(long, default_value_t = true)]
+        json: bool,
+    },
 }
 
 impl Args {
@@ -167,7 +181,9 @@ impl Args {
 
         let mut config = if let Some(config_path) = &self.config {
             // If config file path is explicitly specified, load from that path
-            let msg = target_lang.msg_config_read_error().replace("{:?}", &format!("{:?}", config_path));
+            let msg = target_lang
+                .msg_config_read_error()
+                .replace("{:?}", &format!("{:?}", config_path));
             match Config::from_file(config_path) {
                 Ok(c) => c,
                 Err(e) => {
@@ -182,7 +198,9 @@ impl Args {
                 .join("litho.toml");
 
             if default_config_path.exists() {
-                let msg = target_lang.msg_config_read_error().replace("{:?}", &format!("{:?}", default_config_path));
+                let msg = target_lang
+                    .msg_config_read_error()
+                    .replace("{:?}", &format!("{:?}", default_config_path));
                 match Config::from_file(&default_config_path) {
                     Ok(c) => c,
                     Err(e) => {
@@ -211,7 +229,9 @@ impl Args {
             if let Ok(provider) = provider_str.parse::<LLMProvider>() {
                 config.llm.provider = provider;
             } else {
-                let msg = target_lang.msg_unknown_provider().replace("{}", &provider_str);
+                let msg = target_lang
+                    .msg_unknown_provider()
+                    .replace("{}", &provider_str);
                 eprintln!("{}", msg);
             }
         }
@@ -252,7 +272,9 @@ impl Args {
             if let Ok(target_language) = target_language_str.parse::<TargetLanguage>() {
                 config.target_language = target_language;
             } else {
-                let msg = target_lang.msg_unknown_language().replace("{}", &target_language_str);
+                let msg = target_lang
+                    .msg_unknown_language()
+                    .replace("{}", &target_language_str);
                 eprintln!("{}", msg);
             }
         }
@@ -270,7 +292,9 @@ impl Args {
             config.boundary_analysis.include_source_code = include_source;
         }
         if let Some(only_dirs_threshold) = self.boundary_only_directories_when_files_more_than {
-            config.boundary_analysis.only_directories_when_files_more_than = Some(only_dirs_threshold);
+            config
+                .boundary_analysis
+                .only_directories_when_files_more_than = Some(only_dirs_threshold);
         }
 
         // Workflow stage flags
